@@ -115,12 +115,12 @@ class Classification:
         stem = Path(filename).stem
         code = self.course_code
         if code and self.course:
+            if self.kind in ("exercise", "solution") and self.sheet is not None:
+                prefix = "ex" if self.kind == "exercise" else "sol"
+                return f"{code}-{prefix}{self.sheet:02d}"
             token = _lecture_token(stem)
             if token and self.kind in ("lecture", "book", "reference"):
                 return f"{code}-lect{token}"
-            m = EXERCISE_NUM.search(stem)
-            if m and self.kind in ("exercise", "solution"):
-                return f"{code}-ex{int(m.group(1)):02d}"
             slug = slugify(stem, 40)
             return slug if slug.startswith(f"{code}-") else f"{code}-{slug}"
         return slugify(stem, 48)

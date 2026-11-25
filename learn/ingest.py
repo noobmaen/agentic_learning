@@ -126,6 +126,7 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
     used_eids: set[str] = set()
 
     for path in selected:
+        t_source = time.time()
         rel_posix = config.rel(path)
         cls = classify_mod.classify(Path(rel_posix))
         sha = sha256_file(path)
@@ -164,12 +165,12 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
             n = 2
             hint = classify_mod.id_hint(path.name)
             while source_id in used_ids:
-                if path.suffix.lower() == ".pdf" and base != hint:
-                    source_id = f"{base}-pdf"
-                elif hint and f"{base}-{hint}" not in used_ids:
+                if hint and hint != base and f"{base}-{hint}" not in used_ids:
                     source_id = f"{base}-{hint}"
-                else:
+                elif path.suffix.lower() != ".pdf" or f"{base}-pdf" in used_ids:
                     source_id = f"{base}-{n}"
+                else:
+                    source_id = f"{base}-pdf"
                 n += 1
             used_ids.add(source_id)
             report.new.append(rel_posix)
@@ -361,6 +362,9 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
                 ex_rows,
             )
             report.exercises += len(ex_rows)
+
+        if verbose:
+            print(f"  [{time.time() - t_source:5.1f}s] {rel_posix}", flush=True)
 
     old_paths = set(old_paths_map)
     for missing in sorted(old_paths - all_paths):
