@@ -101,17 +101,17 @@ def cached_pages(key: str) -> dict[int, str]:
     return out
 
 
-def ensure(key: str, pdf: str | Path, pages: int, workers: int = 4,
+def ensure(cache_key: str, pdf: str | Path, pages: int, workers: int = 4,
            limit: int | None = None, progress=None, only: list[int] | None = None) -> dict[int, str]:
     """OCR pages of ``pdf`` not already cached. Returns {page: markdown}.
 
     ``only`` restricts work to a page subset (documents that are partly scans),
     which keeps cost proportional to the pages that actually need OCR.
     """
-    if not re.fullmatch(r"[0-9a-f]{16}", key):
-        raise RuntimeError(f"OCR cache key must be a sha256 prefix, got {key!r}")
+    if not re.fullmatch(r"[0-9a-f]{16}", cache_key):
+        raise RuntimeError(f"OCR cache key must be a sha256 prefix, got {cache_key!r}")
     config.OCR_DIR.mkdir(parents=True, exist_ok=True)
-    done = cached_pages(key)
+    done = cached_pages(cache_key)
     wanted = set(only) if only else None
     todo = [p for p in range(1, pages + 1)
             if p not in done and (wanted is None or p in wanted)]
@@ -119,21 +119,21 @@ def ensure(key: str, pdf: str | Path, pages: int, workers: int = 4,
         todo = todo[:limit]
     if not todo:
         return done
-    key = api_key()
-    if not key:
+    api = api_key()
+    if not api:
         raise RuntimeError("no Mistral API key (set MISTRAL_API_KEY or run `opencode auth login mistral`)")
 
     total, finished = len(todo), 0
 
     def work(page: int) -> tuple[int, str]:
         png = render_png(pdf, page)
-        return page, ocr_png(png, key)
+        return page, ocr_png(png, api)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(work, p): p for p in todo}
         for fut in as_completed(futures):
             page, markdown = fut.result()
-            path = cache_path(key, page)
+            path = cache_path(cache_key, page)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(markdown, encoding="utf-8")
             done[page] = markdown
