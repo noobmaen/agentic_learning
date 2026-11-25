@@ -1,0 +1,21 @@
+# Optional overrides for the source corpus. Keys may be a relative path or just
+# the file stem (stem keys survive `learn layout --apply` moves).
+#
+# Per source:
+#   alias           short id used in citations, e.g. [hatcher p.112]
+#   topic/course    override what the folder structure implies
+#   kind            lecture | exercise | solution | book | reference
+#   ocr             auto | always | never
+#   page_offset     added to printed page numbers if the document lies
+#   page_label_start  first printed page number, when nothing is detectable
+#   solution_pages  [[first, last], ...] pdf page ranges that must be sealed
+
+[defaults]
+ocr = "auto"
+
+[sources.hatcher_algebraic_topology]
+alias = "hatcher"
+
+[sources.diecktop]
+alias = "dieck"
+ocr = "always"

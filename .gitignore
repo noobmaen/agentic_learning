@@ -1,0 +1,13 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# Corpus and derived data: copyrighted, large, or rebuildable
+sources/
+index/
+
+# Editor / OS
+.DS_Store

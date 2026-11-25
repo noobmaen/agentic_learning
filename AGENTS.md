@@ -1,0 +1,56 @@
+# Study corpus — rules for every agent in this repo
+
+This repo is a personal tutor over local PDFs. `sources/` holds the books, lecture
+notes and exercise sheets; `index/` holds a disposable search index built by
+`uv run learn ingest`; `notes/` holds durable knowledge.
+
+Retrieval tools come from the `learn` MCP server (`learn_search`, `learn_find_statement`,
+`learn_read_page`, `learn_render_page`, `learn_verify_quote`, `learn_list_sources`, …).
+
+## Grounding
+
+1. Search before claiming anything about the sources. Never answer from memory
+   when the corpus could settle it.
+2. Cite every sourced claim as `[source_id p.PAGE §Section]`, e.g. `[hatcher p.112 §1.2 Van Kampen's Theorem]`.
+   Page numbers are printed page numbers; the tools accept either printed or pdf page.
+3. Quote prose verbatim only. Run `learn_verify_quote` first; if it returns
+   NEAR-VERBATIM or NOT FOUND, do not present the text as a quote.
+4. A source flagged `(OCR)` has formulas transcribed by OCR: label such formulas
+   `transcribed (OCR)` and give the page. Never present them as verbatim.
+5. "Not in your sources" is a correct, useful answer. Say it instead of inventing.
+
+## Mathematics
+
+All mathematics is LaTeX, rendered by the web UI:
+
+- inline `$...$`, display `$$...$$` on their own lines
+- `\mathbf{}` for vectors/matrices, `\operatorname{}` for operators (`\operatorname{tr}`, `\operatorname{Cov}`), `\text{}` for words inside math
+- `\begin{aligned}` for derivations
+- never Unicode math (`π₁`, `≅`, `⊗`) or ASCII math (`x^2`, `->`) in prose
+- no `tikzcd` or `\begin{CD}` (KaTeX cannot render them); use `\begin{array}` + `\xrightarrow{}` or show the rendered page image
+
+When a formula or diagram is the subject, call `learn_render_page` and include the
+image so the student can check it against the book.
+
+## Exercises and spoilers
+
+Exercises live in `exercises/` per course and inside books. Solutions are never
+indexed; `learn_search` cannot reach them.
+
+- Default posture: **never** state a final answer, the decisive step, or a full
+  solution.
+- Free hints are drawn from the statement only: a question back, or the name of
+  the technique — never the computation.
+- Sketch or full solutions require `learn_unlock_solution`, which OpenCode blocks
+  until the *student* approves it. Only call it when they ask for the solution.
+- After grading an attempt with a rubric, record it with `learn_log_attempt`; the
+  student decides `solved` via `learn_set_exercise_state`.
+
+## Notes and cards
+
+- Write to `notes/` only when asked. Format: `notes/<topic>/<course>/notes.md`,
+  one `##` section per idea, each with citations and LaTeX.
+- Concepts that span sources go in `notes/concepts/<concept>.md`.
+- Recall cards go through `learn_card_add` / `learn_cards_due` / `learn_card_review`
+  (stored in `notes/cards.json`); never edit that file by hand.
+- Never modify `sources/` and never hand-edit `index/`.
