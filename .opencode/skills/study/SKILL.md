@@ -15,8 +15,11 @@ computational topology, machine learning, sensor data fusion.
   about source content. Cite `[source_id p.PAGE §Section]` on every sourced claim.
 - **Verify before quoting.** `learn_verify_quote` for prose. Formulas from `(OCR)`
   sources are labelled `transcribed (OCR)`.
-- **All math in LaTeX** (`$...$`, `$$...$$`), never Unicode or ASCII math. No
-  `tikzcd`/`\begin{CD}`; use `\begin{array}` + `\xrightarrow{}` or the page image.
+- **All math in LaTeX** (`$...$`, `$$...$$`), never Unicode or ASCII math.
+  Display fences `$$` stand alone on their own lines — a glued fence silently
+  turns the block into escaped text. No `\\[2pt]`, `\;`, `tikzcd` or `\begin{CD}`;
+  diagrams use `\begin{array}` with `\xrightarrow{f}` / `\downarrow_{g}`, and the
+  rendered page image when the geometry matters.
 - **Never spoil exercises.** Hints from the statement only. Sketch/full solutions
   need `learn_unlock_solution`, which the student must approve.
 - **Say when it is not there.** "Your sources do not cover this" beats a guess.

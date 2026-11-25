@@ -23,13 +23,33 @@ Retrieval tools come from the `learn` MCP server (`learn_search`, `learn_find_st
 
 ## Mathematics
 
-All mathematics is LaTeX, rendered by the web UI:
+The markdown is rendered by KaTeX: `$...$` inline, `$$...$$` display. A display
+block is only recognised when **both fences stand alone on their own line**:
 
-- inline `$...$`, display `$$...$$` on their own lines
-- `\mathbf{}` for vectors/matrices, `\operatorname{}` for operators (`\operatorname{tr}`, `\operatorname{Cov}`), `\text{}` for words inside math
-- `\begin{aligned}` for derivations
+```markdown
+$$
+\begin{array}{ccc}
+S^{p} & \xrightarrow{\ i\ } & B^{p+1} \\
+ & \searrow_{\ \operatorname{Id}_{S^{p}}} & \downarrow_{\ r\ } \\
+ & & S^{p}
+\end{array}
+$$
+```
+
+Never glue content to a fence (`...\end{array}$$`). The block then falls back to
+plain text, every `\;` and `\\` is consumed as a Markdown escape, and the diagram
+appears as garbled source instead of maths.
+
+- nothing else on the fence lines; one display block per idea
+- no `\\[2pt]` optional spacing and no `\;` spacing macros — use `\,` or plain text
+- `\mathbf{}` for vectors/matrices, `\operatorname{}` for operators
+  (`\operatorname{tr}`, `\operatorname{Cov}`), `\text{}` for words inside math
+- supported environments: `array`, `matrix`, `pmatrix`, `aligned`, `cases`
 - never Unicode math (`π₁`, `≅`, `⊗`) or ASCII math (`x^2`, `->`) in prose
-- no `tikzcd` or `\begin{CD}` (KaTeX cannot render them); use `\begin{array}` + `\xrightarrow{}` or show the rendered page image
+- forbidden: `tikzcd`, `\begin{CD}`, `\xymatrix`, `\label`, `\ref` (KaTeX lacks them)
+- commutative diagrams: `\begin{array}` with `\xrightarrow{f}` and
+  `\downarrow_{g}` / `\searrow_{g}` labels. When the diagram's geometry is the
+  point (cubes, snake lemma, long exact sequences), also show the page image.
 
 When a formula or diagram is the subject, call `learn_render_page` and include the
 image so the student can check it against the book.

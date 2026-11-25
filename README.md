@@ -118,6 +118,10 @@ ocr = "always"
 
 ## Notes on design
 
+- Math is KaTeX: `$...$` inline, `$$...$$` display. **Display fences must stand
+  alone on their own line** — a fence glued to `\end{array}` silently degrades the
+  block to escaped text (the `\;`/`\\` get eaten). Diagrams are `array` +
+  `\xrightarrow`/`\downarrow`; render the PDF page when the geometry matters.
 - Page numbers are **printed** page numbers, not PDF offsets, detected from
   headers/footers and validated across the document.
 - Search normalizes mathematics, so `π₁(S¹)`, `pi_1 of S1` and `\pi_1` find each

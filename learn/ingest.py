@@ -162,8 +162,14 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
             base = override.alias or cls.source_id(path.name)
             source_id = base
             n = 2
+            hint = classify_mod.id_hint(path.name)
             while source_id in used_ids:
-                source_id = f"{base}-pdf" if path.suffix.lower() == ".pdf" else f"{base}-{n}"
+                if path.suffix.lower() == ".pdf" and base != hint:
+                    source_id = f"{base}-pdf"
+                elif hint and f"{base}-{hint}" not in used_ids:
+                    source_id = f"{base}-{hint}"
+                else:
+                    source_id = f"{base}-{n}"
                 n += 1
             used_ids.add(source_id)
             report.new.append(rel_posix)

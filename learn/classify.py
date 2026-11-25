@@ -54,8 +54,8 @@ def course_code(dirname: str) -> str:
     return initials[:4]
 
 
-LECTURE_NUM = re.compile(r"^(?:lecture|lect|vorlesung|vorl)[\s_-]*0*(\d{1,2}[a-z]?)", re.I)
-LEADING_NUM = re.compile(r"^0*(\d{1,2}[a-z]?)\b")
+LECTURE_NUM = re.compile(r"^(?:lecture|lect|vorlesung|vorl)[\s_-]*0*(\d{1,2}(?:\.\d{1,2})?[a-z]?)", re.I)
+LEADING_NUM = re.compile(r"^0*(\d{1,2}(?:\.\d{1,2})?[a-z]?)\b")
 EXERCISE_NUM = re.compile(r"(?:exercise|sheet|blatt|uebung|pset)[\s_-]*0*(\d{1,2})(?![0-9])", re.I)
 
 
@@ -64,9 +64,19 @@ def _lecture_token(text: str) -> str | None:
     if not m:
         return None
     token = m.group(1)
-    digits = re.match(r"0*(\d+)", token)
-    suffix = token[len(digits.group(0)):]
-    return f"{int(digits.group(1)):02d}{suffix}" if digits else None
+    m2 = re.match(r"0*(\d+)", token)
+    if not m2:
+        return None
+    return f"{int(m2.group(1)):02d}" + token[len(m2.group(0)):]
+
+
+def id_hint(filename: str) -> str:
+    """Descriptive tail of a lecture filename, for disambiguating ids."""
+    stem = Path(filename).stem
+    rest = LECTURE_NUM.sub("", stem, count=1)
+    if rest == stem:
+        rest = LEADING_NUM.sub("", stem, count=1)
+    return slugify(rest, 24).strip("-")
 
 
 def sheet_number(filename: str) -> int | None:
