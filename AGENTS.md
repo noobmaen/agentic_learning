@@ -23,8 +23,33 @@ Retrieval tools come from the `learn` MCP server (`learn_search`, `learn_find_st
 
 ## Mathematics
 
-The markdown is rendered by KaTeX: `$...$` inline, `$$...$$` display. A display
-block is only recognised when **both fences stand alone on their own line**:
+**Rule zero: every `$$` stands alone on its own line.** Content on the fence line, or
+a closing `$$` after the content, means the renderer never opens a math block: the
+text falls back to Markdown and `\;` / `\\` are eaten, so the student sees garbled
+source.
+
+Wrong — inline `$$` inside a sentence:
+
+```text
+... so the space diagram commutes because $$ r\circ i = \operatorname{Id}_{S^{p}} $$ holds.
+```
+
+Right:
+
+```markdown
+... so the space diagram commutes because
+
+$$
+r \circ i = \operatorname{Id}_{S^{p}}
+$$
+
+holds.
+```
+
+Never `$$...$$` on one line. Never `\end{array}$$`. Inline math is `$...$` only, and it
+needs no surrounding blank line.
+
+Full display block:
 
 ```markdown
 $$
@@ -36,9 +61,8 @@ S^{p} & \xrightarrow{\ i\ } & B^{p+1} \\
 $$
 ```
 
-Never glue content to a fence (`...\end{array}$$`). The block then falls back to
-plain text, every `\;` and `\\` is consumed as a Markdown escape, and the diagram
-appears as garbled source instead of maths.
+Subscripts need `_` — `\operatorname{Id}_{S^{p}}`, `\pi_1(X)`. Writing
+`\operatorname{Id}{S^{p}}` renders as "Id $S^p$" with nothing joining them.
 
 - nothing else on the fence lines; one display block per idea
 - no `\\[2pt]` optional spacing and no `\;` spacing macros — use `\,` or plain text
@@ -50,6 +74,9 @@ appears as garbled source instead of maths.
 - commutative diagrams: `\begin{array}` with `\xrightarrow{f}` and
   `\downarrow_{g}` / `\searrow_{g}` labels. When the diagram's geometry is the
   point (cubes, snake lemma, long exact sequences), also show the page image.
+
+Before sending any message containing mathematics, scan it for a `$$` that is not
+alone on its line. That single check catches every rendering failure seen so far.
 
 When a formula or diagram is the subject, call `learn_render_page` and include the
 image so the student can check it against the book.
