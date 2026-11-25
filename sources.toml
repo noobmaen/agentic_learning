@@ -19,3 +19,20 @@ alias = "hatcher"
 [sources.diecktop]
 alias = "dieck"
 ocr = "always"
+
+# Courses that need help: a short citation code, a topic that is not the folder,
+# or extra subject tags when one course spans two areas.
+#
+# [courses."ma-inf-3310-introduction-to-sensor-data-fusion"]
+# code = "sdf"
+#
+# [courses."ma-inf-3109-quantum-algorithms"]
+# code = "qa"
+# topics = ["sensor-fusion"]   # found by search(scope=topic) under fusion too
+#
+# A course with no natural topic: put it under sources/other/<course>/ and name
+# the topic explicitly:
+#
+# [courses."some-odd-seminar"]
+# topic = "signal-processing"
+# code = "sos"

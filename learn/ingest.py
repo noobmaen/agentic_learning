@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import classify as classify_mod
-from . import config, db, extract, normalize, ocr, quality as quality_mod
+from . import config, db, extract, normalize, ocr, quality as quality_mod, textsrc
 
 
 @dataclass
@@ -47,10 +47,14 @@ def discover() -> list[Path]:
         return []
     files = []
     for p in sorted(config.SOURCES.rglob("*")):
-        if p.is_file() and p.suffix.lower() == ".pdf":
-            if any(part.startswith(".") for part in p.parts):
-                continue
+        if not p.is_file():
+            continue
+        if any(part.startswith(".") for part in p.parts):
+            continue
+        if p.suffix.lower() in (".pdf", ".typ", ".tex", ".md"):
             files.append(p)
+    # text sources first, so they claim the clean ids and PDF siblings get -pdf
+    files.sort(key=lambda f: (0 if f.suffix.lower() != ".pdf" else 1, str(f)))
     return files
 
 
@@ -77,17 +81,24 @@ def pdf_title(path: Path) -> str:
     return stem[:1].upper() + stem[1:] if stem else path.stem
 
 
-def _existing() -> dict[str, dict]:
-    """sha256 -> {id, path} from the current index, for stable ids across rebuilds."""
+def _existing() -> tuple[dict[str, dict], dict[str, dict]]:
+    """(by_path, by_hash) views of the current index, for stable ids across rebuilds."""
     if not config.DB_PATH.exists():
-        return {}
+        return {}, {}
     try:
         con = db.connect()
         rows = con.execute("SELECT id, sha256, path FROM sources").fetchall()
         con.close()
-        return {r["sha256"]: {"id": r["id"], "path": r["path"]} for r in rows if r["sha256"]}
     except Exception:
-        return {}
+        return {}, {}
+    by_path: dict[str, dict] = {}
+    by_hash: dict[str, dict] = {}
+    for r in rows:
+        entry = {"id": r["id"], "path": r["path"]}
+        by_path[r["path"]] = entry
+        if r["sha256"]:
+            by_hash.setdefault(r["sha256"], entry)
+    return by_path, by_hash
 
 
 def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | None = None,
@@ -96,13 +107,15 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
     config.ensure_dirs()
     cfg = config.load_config()
     report = IngestReport()
-    old = _existing()
-    used_ids = {v["id"] for v in old.values()}
+    old_paths_map, old_hash_map = _existing()
+    old = old_hash_map
+    used_ids = {v["id"] for v in old_paths_map.values()}
     seen_hashes: dict[str, str] = {}
 
     files = discover()
-    if only:
-        files = [f for f in files if only in f.as_posix()]
+    all_paths = {config.rel(f) for f in files}
+    selected = [f for f in files if only in f.as_posix()] if only else files
+    text_pairs = {(str(f.parent), f.stem) for f in files if f.suffix.lower() != ".pdf"}
 
     tmp = config.INDEX / "learn-build.db"
     for suffix in ("", "-wal", "-shm"):
@@ -112,23 +125,28 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
     seen_paths: set[str] = set()
     used_eids: set[str] = set()
 
-    for path in files:
+    for path in selected:
         rel_posix = config.rel(path)
         cls = classify_mod.classify(Path(rel_posix))
         sha = sha256_file(path)
         override = cfg.override(rel_posix)
 
-        if sha in seen_hashes:
-            report.duplicates.append(f"{rel_posix} (same content as {seen_hashes[sha]})")
-            seen_paths.add(rel_posix)
-            continue
-        seen_hashes[sha] = rel_posix
-
-        topic = override.topic or cls.topic
+        c_override = cfg.course(cls.course_dirname, cls.course)
+        topic = override.topic or (c_override.topic if c_override else None) or cls.topic
         course = override.course if override.course is not None else cls.course
         kind = override.kind or cls.kind
+        course_code = (c_override.code if c_override else None) or cls.course_code
+        tags = [t for t in (c_override.topics if c_override else []) if t != topic]
 
-        prev = old.get(sha)
+        if sha in seen_hashes:
+            prev_rel, prev_kind = seen_hashes[sha]
+            if prev_kind == kind:
+                report.duplicates.append(f"{rel_posix} (same content as {prev_rel})")
+                seen_paths.add(rel_posix)
+                continue
+        seen_hashes[sha] = (rel_posix, kind)
+
+        prev = old_paths_map.get(rel_posix) or old_hash_map.get(sha)
         if prev:
             source_id = prev["id"]
             if override.alias and override.alias != source_id and override.alias not in used_ids:
@@ -145,29 +163,40 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
             source_id = base
             n = 2
             while source_id in used_ids:
-                source_id = f"{base}-{n}"
+                source_id = f"{base}-pdf" if path.suffix.lower() == ".pdf" else f"{base}-{n}"
                 n += 1
             used_ids.add(source_id)
             report.new.append(rel_posix)
         seen_paths.add(rel_posix)
 
-        raw = extract.pdf_text(path)
-        raw_pages = extract.split_pages(raw)
-        n_pages = max(1, len(raw_pages))
-        qual = quality_mod.assess(str(path), raw, n_pages)
+        is_pdf = path.suffix.lower() == ".pdf"
+        if is_pdf:
+            raw = extract.pdf_text(path)
+            raw_pages = extract.split_pages(raw)
+            n_pages = max(1, len(raw_pages))
+            qual = quality_mod.assess(str(path), raw, n_pages)
+        else:
+            raw = textsrc.load(path)
+            raw_pages = [raw]
+            n_pages = 1
+            qual = quality_mod.Quality(
+                verdict="text", reasons=["text source"], pages=1, chars_per_page=len(raw),
+                thin_pages=0, unicode_per_1k=0.0, weak_per_1k=0.0, strong_per_1k=0.0,
+                fonts=0, fonts_without_tounicode=0, math_fonts_unmapped=[],
+            )
 
         policy = override.ocr or cfg.defaults.get("ocr", "auto")
         extraction = "text"
-        if kind != "solution" and (policy == "always" or force_ocr):
+        if is_pdf and kind != "solution" and (policy == "always" or force_ocr):
             extraction = "ocr"
-        elif kind != "solution" and policy == "auto" and qual.verdict == "ocr":
+        elif is_pdf and kind != "solution" and policy == "auto" and qual.verdict == "ocr":
             extraction = "ocr"
 
         pages_text = raw_pages
         if extraction == "ocr":
             try:
                 cached = ocr.ensure(
-                    source_id, path, n_pages, workers=workers, limit=ocr_limit,
+                    sha[:16], path, n_pages, workers=workers, limit=ocr_limit,
                     progress=(lambda done, total: print(f"    ocr {source_id}: {done}/{total}", flush=True))
                     if verbose else None,
                 )
@@ -182,22 +211,28 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
                 extraction = "text"
                 qual.reasons.append(f"ocr failed: {exc}")
 
-        labels = extract.page_labels(raw_pages, offset=override.page_offset)
+        if is_pdf:
+            labels = extract.page_labels(raw_pages, offset=override.page_offset)
+        else:
+            labels = {1: "doc"}
         label_map = {str(p): lab for p, lab in labels.items()}
         if override.page_label_start:
             for i in range(1, n_pages + 1):
                 label_map.setdefault(str(i), str(override.page_label_start + i - 1))
-        sections = extract.outline(path)
-        if not sections:
-            sections = extract.header_sections(pages_text)
+        if is_pdf:
+            sections = extract.outline(path)
+            if not sections:
+                sections = extract.header_sections(pages_text)
+        else:
+            sections = textsrc.sections_from_headings(pages_text[0])
         title = pdf_title(path)
 
         con.execute(
-            """INSERT INTO sources(id, topic, course, course_code, kind, title, path, sha256,
+            """INSERT INTO sources(id, topic, topics, course, course_code, kind, title, path, sha256,
                                    pages, extraction, quality, page_labels, ingested_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
-                source_id, topic, course, cls.course_code, kind, title, rel_posix, sha,
+                source_id, topic, ",".join(tags), course, course_code, kind, title, rel_posix, sha,
                 n_pages, extraction,
                 json.dumps({"verdict": qual.verdict, "reasons": qual.reasons,
                             "chars_per_page": qual.chars_per_page,
@@ -212,7 +247,13 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
             report.sealed.append(rel_posix)
             continue
 
-        mode = "slide" if kind == "lecture" or qual.chars_per_page < 1200 else "book"
+        # A Typst/LaTeX sibling carries exact math: keep the PDF only for
+        # page rendering, so its garbled text never competes in search.
+        if is_pdf and (str(path.parent), path.stem) in text_pairs:
+            con.execute("UPDATE sources SET extraction='render-only' WHERE id=?", (source_id,))
+            continue
+
+        mode = "book" if not is_pdf else ("slide" if kind == "lecture" or qual.chars_per_page < 1200 else "book")
         rows = []
         for pno, text in enumerate(pages_text, start=1):
             page_label = label_map.get(str(pno), str(pno))
@@ -230,7 +271,26 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
         report.passages += len(rows)
 
         ex_rows = []
-        for pno, text in enumerate(pages_text, start=1):
+        if kind == "exercise" and not is_pdf:
+            for number, statement in textsrc.split_problems(pages_text[0]) or []:
+                eid = f"{source_id}-e{number}"
+                if eid in used_eids:
+                    eid = f"{eid}-2"
+                used_eids.add(eid)
+                ex_rows.append((eid, source_id, topic, course, cls.sheet, number, "sheet",
+                                normalize.search_text(statement), statement, 1, "doc", None))
+            if ex_rows:
+                con.executemany(
+                    """INSERT OR IGNORE INTO exercises(id, source_id, topic, course, sheet, number, origin,
+                                                       statement, display, page, page_label, section)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    ex_rows,
+                )
+                report.exercises += len(ex_rows)
+            continue_exercises = True
+        else:
+            continue_exercises = is_pdf and (str(path.parent), path.stem) in text_pairs
+        for pno, text in enumerate(pages_text, start=1) if not continue_exercises else []:
             section = extract.section_by_page(sections, pno) if sections else None
             if kind == "exercise":
                 body = text
@@ -242,7 +302,7 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
                 continue
             for number, statement in extract.split_numbered(body):
                 if kind == "exercise" and cls.sheet is not None:
-                    eid = f"{cls.course_code or source_id}-w{cls.sheet:02d}-e{number}"
+                    eid = f"{course_code or source_id}-w{cls.sheet:02d}-e{number}"
                 else:
                     sec_num = None
                     if section:
@@ -269,9 +329,45 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
             )
             report.exercises += len(ex_rows)
 
-    old_paths = {v["path"] for v in old.values()}
-    for missing in sorted(old_paths - seen_paths):
+    old_paths = set(old_paths_map)
+    for missing in sorted(old_paths - all_paths):
         report.removed.append(missing)
+
+    # A partial run (--only) must not drop the sources it did not touch:
+    # copy their rows forward from the previous index.
+    carry = [v["id"] for p, v in old_paths_map.items() if p in all_paths and p not in seen_paths]
+    if carry and config.DB_PATH.exists():
+        con.commit()
+        prev = db.connect()
+        for sid in carry:
+            for table in ("sources",):
+                row = prev.execute(f"SELECT * FROM {table} WHERE id=?", (sid,)).fetchone()
+                if row:
+                    cols = row.keys()
+                    con.execute(
+                        f"INSERT OR REPLACE INTO {table}({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
+                        tuple(row),
+                    )
+            pcols = ("source_id", "page", "page_label", "section", "para", "kind", "display", "search")
+            con.executemany(
+                f"INSERT INTO passages({','.join(pcols)}) VALUES ({','.join('?' * len(pcols))})",
+                [tuple(r[c] for c in pcols) for r in prev.execute(
+                    f"SELECT {','.join(pcols)} FROM passages WHERE source_id=?", (sid,))],
+            )
+            ecols = ("id", "source_id", "topic", "course", "sheet", "number", "origin",
+                     "statement", "display", "page", "page_label", "section")
+            con.executemany(
+                f"INSERT INTO exercises({','.join(ecols)}) VALUES ({','.join('?' * len(ecols))})",
+                [tuple(r[c] for c in ecols) for r in prev.execute(
+                    f"SELECT {','.join(ecols)} FROM exercises WHERE source_id=?", (sid,))],
+            )
+            con.executemany(
+                "INSERT INTO solutions(exercise_id, level, text, origin, created_at) VALUES (?,?,?,?,?)",
+                [tuple(r) for r in prev.execute(
+                    "SELECT exercise_id, level, text, origin, created_at FROM solutions"
+                    " WHERE exercise_id IN (SELECT id FROM exercises WHERE source_id=?)", (sid,))],
+            )
+        prev.close()
 
     con.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('built_at', ?)", (str(time.time()),))
     con.commit()

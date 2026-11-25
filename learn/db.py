@@ -19,12 +19,13 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE sources (
     id TEXT PRIMARY KEY,
     topic TEXT NOT NULL,
+    topics TEXT,
     course TEXT,
     course_code TEXT,
     kind TEXT NOT NULL,
     title TEXT NOT NULL,
     path TEXT NOT NULL,
-    sha256 TEXT UNIQUE,
+    sha256 TEXT,
     pages INTEGER,
     extraction TEXT,
     quality TEXT,
@@ -61,6 +62,7 @@ CREATE TRIGGER passages_au AFTER UPDATE ON passages BEGIN
 END;
 
 CREATE INDEX idx_passages_source ON passages(source_id, page);
+CREATE INDEX idx_sources_sha ON sources(sha256);
 
 CREATE TABLE exercises (
     rid INTEGER PRIMARY KEY,
@@ -149,9 +151,13 @@ class Hit:
 
 
 def _filters(scope: str | None, value: str | None) -> tuple[str, list]:
-    if scope in ("source", "topic", "course") and value:
-        col = {"source": "s.id", "topic": "s.topic", "course": "s.course"}[scope]
+    if scope in ("source", "course") and value:
+        col = {"source": "s.id", "course": "s.course"}[scope]
         return f" AND {col} = ?", [value]
+    if scope == "topic" and value:
+        # a folder topic, or a tag on a course that merely touches this subject
+        return (" AND (s.topic = ? OR ',' || COALESCE(s.topics,'') || ',' LIKE ?)",
+                [value, f"%,{value},%"])
     return "", []
 
 

@@ -36,14 +36,37 @@ LaTeX.
 sources/
   topology/
     books/hatcher_algebraic_topology.pdf
-    books/diecktop.pdf
+    books/edelcomp.pdf
     ma-inf-1323-computational-topology/
       lectures/*.pdf
       exercises/sheet01.pdf sheet02.pdf …
+  category theory/
+    books/riehl_context.pdf
   machine-learning/
-    ma-inf-4111-principles-of-machine-learning/lectures/*.pdf
-  sensor-fusion/…
+    ma-inf-4111-principles-of-machine-learning/
+      lectures/*.pdf
+      exercises/poml-ex-01.pdf poml-ex-01.typ …
+  sensor-fusion/
+    ma-inf-3310-introduction-to-sensor-data-fusion/{lectures,exercises}
 ```
+
+**Topic vs course.** The folder is where you would look for the material; the
+course is the administrative container. A course goes under the topic of its
+*primary* subject, and touching other subjects is expressed as a tag:
+
+```toml
+[courses."ma-inf-3109-quantum-algorithms"]
+code = "qa"
+topics = ["sensor-fusion"]     # also found via search(scope="topic", value="sensor-fusion")
+```
+
+A course with no natural home goes in `sources/other/<course>/` with an explicit
+`topic` override; nothing is ever un-indexable.
+
+**Text sources beat PDFs.** If a `.typ`, `.tex` or `.md` file sits next to a PDF
+with the same stem, the text file supplies the indexed text (exact mathematics)
+and the PDF is kept as `render-only` for page images. Typst math is converted to
+LaTeX.
 
 `uv run learn layout` prints the moves needed to reach this layout;
 `--apply` performs them. IDs are content-hashed, so citations in notes survive
@@ -58,7 +81,7 @@ moves and renames.
 | `/quiz …` | Socratic quiz, one question at a time |
 | `/recap` | cards due, open exercises, shaky claims |
 | `/page <source> <page>` | show and explain a page |
-| `/exercise …` | work a problem without spoilers |
+| `/exercise …` | work a problem without spoilers (sheets and book problems) |
 | `/note …` | append a note entry and/or a recall card |
 
 CLI equivalents: `uv run learn {ingest,doctor,layout,search,find,quote,sources,stats,page,exercises,cards,ocr}`.

@@ -6,7 +6,8 @@
         "type": "local",
         "command": ["uv", "run", "learn-mcp"],
         "cwd": ".",
-        "codemode": false
+        "codemode": false,
+        "timeout": { "catalog": 30000 }
       }
     }
   },

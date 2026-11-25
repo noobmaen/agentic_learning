@@ -32,9 +32,30 @@ class SourceOverride:
 
 
 @dataclass
+class CourseOverride:
+    topic: str | None = None
+    code: str | None = None
+    name: str | None = None
+    topics: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Config:
     defaults: dict = field(default_factory=dict)
     overrides: dict[str, SourceOverride] = field(default_factory=dict)
+    courses: dict[str, CourseOverride] = field(default_factory=dict)
+
+    def course(self, dirname: str | None, slug: str | None = None) -> CourseOverride | None:
+        """Match a course override by folder name, slug, or substring."""
+        if not dirname and not slug:
+            return None
+        for key, value in self.courses.items():
+            keys = {k.lower() for k in (dirname, slug) if k}
+            if key.lower() in keys:
+                return value
+            if dirname and key.lower() in dirname.lower():
+                return value
+        return None
 
     def override(self, rel_posix: str) -> SourceOverride:
         if rel_posix in self.overrides:
@@ -64,9 +85,17 @@ def load_config(path: Path | None = None) -> Config:
             page_label_start=values.get("page_label_start"),
             solution_pages=[tuple(p) for p in pages],
         )
+    courses: dict[str, CourseOverride] = {}
+    for match, values in (raw.get("courses") or {}).items():
+        courses[match] = CourseOverride(
+            topic=values.get("topic"),
+            code=values.get("code"),
+            name=values.get("name"),
+            topics=list(values.get("topics") or []),
+        )
     defaults = raw.get("defaults") or {}
     defaults.setdefault("ocr", "auto")
-    return Config(defaults=defaults, overrides=overrides)
+    return Config(defaults=defaults, overrides=overrides, courses=courses)
 
 
 def ensure_dirs() -> None:

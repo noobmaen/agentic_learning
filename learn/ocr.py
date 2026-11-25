@@ -81,13 +81,15 @@ def ocr_png(png: bytes, key: str, model: str = "mistral-ocr-latest", attempts: i
     raise RuntimeError(f"OCR failed after {attempts} attempts: {last}")
 
 
-def cache_path(source_id: str, page: int) -> Path:
-    return config.OCR_DIR / source_id / f"p{page:04d}.md"
+def cache_path(key: str, page: int) -> Path:
+    """Content-addressed: the key is the source sha256 prefix, so renames and
+    alias changes never re-bill pages."""
+    return config.OCR_DIR / key / f"p{page:04d}.md"
 
 
-def cached_pages(source_id: str) -> dict[int, str]:
+def cached_pages(key: str) -> dict[int, str]:
     out: dict[int, str] = {}
-    d = config.OCR_DIR / source_id
+    d = config.OCR_DIR / key
     if not d.exists():
         return out
     for f in sorted(d.glob("p*.md")):
@@ -98,11 +100,11 @@ def cached_pages(source_id: str) -> dict[int, str]:
     return out
 
 
-def ensure(source_id: str, pdf: str | Path, pages: int, workers: int = 4,
+def ensure(key: str, pdf: str | Path, pages: int, workers: int = 4,
            limit: int | None = None, progress=None) -> dict[int, str]:
     """OCR every page of ``pdf`` not already cached. Returns {page: markdown}."""
     config.OCR_DIR.mkdir(parents=True, exist_ok=True)
-    done = cached_pages(source_id)
+    done = cached_pages(key)
     todo = [p for p in range(1, pages + 1) if p not in done]
     if limit is not None:
         todo = todo[:limit]
@@ -122,7 +124,7 @@ def ensure(source_id: str, pdf: str | Path, pages: int, workers: int = 4,
         futures = {pool.submit(work, p): p for p in todo}
         for fut in as_completed(futures):
             page, markdown = fut.result()
-            path = cache_path(source_id, page)
+            path = cache_path(key, page)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(markdown, encoding="utf-8")
             done[page] = markdown

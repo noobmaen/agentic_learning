@@ -17,7 +17,9 @@ Retrieval tools come from the `learn` MCP server (`learn_search`, `learn_find_st
    NEAR-VERBATIM or NOT FOUND, do not present the text as a quote.
 4. A source flagged `(OCR)` has formulas transcribed by OCR: label such formulas
    `transcribed (OCR)` and give the page. Never present them as verbatim.
-5. "Not in your sources" is a correct, useful answer. Say it instead of inventing.
+5. Text sources (`.typ`, `.tex`, `.md`) have no page numbers: cite them as
+   `[poml-ex-02 §Problem 2.1]`. Their sibling `-pdf` sources are render-only.
+6. "Not in your sources" is a correct, useful answer. Say it instead of inventing.
 
 ## Mathematics
 

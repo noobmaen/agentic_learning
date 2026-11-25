@@ -21,6 +21,8 @@ def _need_index() -> None:
 
 def cite(source_id: str, page_label: str, section: str | None = None) -> str:
     sec = f" §{section}" if section else ""
+    if not page_label or page_label == "doc":
+        return f"[{source_id}{sec}]"
     return f"[{source_id} p.{page_label}{sec}]"
 
 
@@ -62,8 +64,15 @@ def list_sources() -> str:
             flags.append("exercises")
         flag = f" ({', '.join(flags)})" if flags else ""
         course = f" · {r['course']}" if r["course"] else ""
+        tags = ""
+        try:
+            extra = [t for t in (r["topics"] or "").split(",") if t and t != r["topic"]]
+        except Exception:
+            extra = []
+        if extra:
+            tags = " · also tagged " + ", ".join(extra)
         lines.append(
-            f"- `{r['id']}` — {r['title']} · {r['pages']} pp{course}{flag}"
+            f"- `{r['id']}` — {r['title']} · {r['pages']} pp{course}{flag}{tags}"
         )
     st = db.stats()
     lines.append(f"\n{st['pages']} pages, {st['passages']} passages, {st['exercises']} exercises.")
@@ -187,6 +196,8 @@ def render_page(source_id: str, page: str | int, dpi: int = 170) -> Path:
     if pno is None:
         raise RuntimeError(f"cannot resolve page `{page}`")
     pdf = config.SOURCES / src["path"]
+    if pdf.suffix.lower() != ".pdf":
+        raise RuntimeError(f"{source_id} is a text source ({pdf.suffix}); nothing to render")
     out = config.PAGES_DIR / source_id / f"p{pno:04d}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     if not out.exists():

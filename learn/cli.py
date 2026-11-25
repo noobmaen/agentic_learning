@@ -26,9 +26,9 @@ def cmd_ocr(args) -> int:
         print(f"unknown source {args.source}", file=sys.stderr)
         return 1
     pdf = config.SOURCES / row["path"]
-    cached = ocr.ensure(row["id"], pdf, row["pages"], workers=args.workers, limit=args.limit,
+    cached = ocr.ensure((row["sha256"] or row["id"])[:16], pdf, row["pages"], workers=args.workers, limit=args.limit,
                         progress=lambda d, t: print(f"  {d}/{t}", flush=True))
-    print(f"{len(cached)}/{row['pages']} pages cached under {config.OCR_DIR / row['id']}")
+    print(f"{len(cached)}/{row['pages']} pages cached under {config.OCR_DIR / ((row['sha256'] or row['id'])[:16])}")
     print("run `uv run learn ingest` to rebuild the index with OCR text")
     return 0
 
@@ -38,17 +38,29 @@ def cmd_doctor(args) -> int:
         print("no index yet — run `uv run learn ingest`", file=sys.stderr)
         return 1
     rows = db.sources()
-    lines = ["| source | kind | pages | extraction | verdict | chars/pg | mangled/1k | math/1k | notes |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| source | kind | pages | extraction | verdict | chars/pg | mangled/1k | math/1k | labels | notes |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     warn = 0
     for r in rows:
         q = json.loads(r["quality"] or "{}")
-        reasons = "; ".join(q.get("reasons") or []) or ""
-        if q.get("verdict") in ("warn", "ocr") or r["extraction"] != "text":
+        reasons = list(q.get("reasons") or [])
+        try:
+            labels = json.loads(r["page_labels"] or "{}")
+        except Exception:
+            labels = {}
+        coverage = 100 * len(labels) / max(1, r["pages"] or 1)
+        if coverage < 60 and r["kind"] in ("book", "reference"):
+            reasons.append("few printed page numbers detected — citations fall back to pdf pages")
+        ocr_key = (r["sha256"] or r["id"])[:16]
+        ocr_pages = len(list((config.OCR_DIR / ocr_key).glob("p*.md"))) if (config.OCR_DIR / ocr_key).exists() else 0
+        if r["extraction"] != "text" or q.get("verdict") in ("warn", "ocr"):
             warn += 1
+        if ocr_pages and r["extraction"] != "ocr":
+            reasons.append(f"ocr cached {ocr_pages}/{r['pages']} pages, run ingest")
         lines.append(
             f"| `{r['id']}` | {r['kind']} | {r['pages']} | {r['extraction']} | {q.get('verdict','?')} | "
-            f"{q.get('chars_per_page',0)} | {q.get('weak_per_1k',0)} | {q.get('unicode_per_1k',0)} | {reasons} |"
+            f"{q.get('chars_per_page',0)} | {q.get('weak_per_1k',0)} | {q.get('unicode_per_1k',0)} | "
+            f"{coverage:.0f}% | {'; '.join(reasons)} |"
         )
     text = "\n".join(lines)
 

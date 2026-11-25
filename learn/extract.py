@@ -17,7 +17,7 @@ HEADING_HINT = re.compile(
 )
 EXERCISE_SECTION = re.compile(r"\b(exercises?|problems?|aufgaben|übungen|uebungen)\b", re.I)
 STANDALONE_EXERCISE = re.compile(
-    r"^\s*(?:\d+(?:\.\d+)*\.?\s*)?(exercises?|problems?|aufgaben|übungen|uebungen)\s*$", re.I
+    r"^\s*(?:\d+(?:\.\d+)*\.?\s*)?(exercises?|problems?|aufgaben|übungen|uebungen)\s*[:.]?\s*$", re.I
 )
 NUMBERED = re.compile(
     r"(?m)^\s*(?:(\d{1,2}(?:\.\d{1,2})?)\s*[.)]|(?:exercise|problem|aufgabe|exercise\s+sheet\s+\d+)\s*(\d{1,2}(?:\.\d{1,2})?))\s+"
@@ -300,6 +300,7 @@ def exercise_slice(text: str) -> str | None:
     """Text from a standalone 'Exercises' heading to the end of the page."""
     lines = text.splitlines()
     for i, line in enumerate(lines):
-        if STANDALONE_EXERCISE.match(line.strip()):
+        candidate = line.strip().lstrip("#").strip()
+        if STANDALONE_EXERCISE.match(candidate):
             return "\n".join(lines[i:])
     return None

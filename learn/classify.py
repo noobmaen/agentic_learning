@@ -80,6 +80,7 @@ def detect_kind(filename: str, parent_dirs: list[str]) -> str:
 class Classification:
     topic: str
     course: str | None      # slug of course dir, None for topic-level files
+    course_dirname: str | None
     course_code: str        # short prefix for ids
     kind: str
     sheet: int | None
@@ -87,7 +88,7 @@ class Classification:
 
     def source_id(self, filename: str) -> str:
         stem = slugify(Path(filename).stem, 48)
-        if self.course_code and self.course:
+        if self.course_code and self.course and not stem.startswith(f"{self.course_code}-"):
             return f"{self.course_code}-{stem}"
         return stem
 
@@ -130,6 +131,7 @@ def classify(rel_path: Path) -> Classification:
     return Classification(
         topic=topic,
         course=course,
+        course_dirname=next((d for d in dirs[1:] if slugify(d) == course), None),
         course_code=code,
         kind=kind,
         sheet=sheet_number(filename) if kind in ("exercise", "solution") else None,
