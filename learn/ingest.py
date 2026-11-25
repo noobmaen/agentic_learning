@@ -301,17 +301,33 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
             continue_exercises = True
         else:
             continue_exercises = is_pdf and (str(path.parent), path.stem) in text_pairs
+        # Sheets are split as whole documents (statements run across pages);
+        # books are split per page, from a 'Problems' heading onward.
+        if kind == "exercise" and is_pdf and not continue_exercises:
+            joined = "\n\n".join(pages_text)
+            for number, statement in extract.split_exercises(joined):
+                pno = next((i for i, pt in enumerate(pages_text, start=1)
+                            if statement[:40] and statement[:40] in pt), 1)
+                eid = f"{course_code or source_id}-w{cls.sheet:02d}-e{number}" if cls.sheet is not None \
+                    else f"{source_id}-e{number}"
+                if eid in used_eids:
+                    eid = f"{eid}-p{pno}"
+                used_eids.add(eid)
+                ex_rows.append((eid, source_id, topic, course, cls.sheet, str(number), "sheet",
+                                normalize.search_text(statement), statement, pno,
+                                label_map.get(str(pno), str(pno)),
+                                extract.section_by_page(sections, pno)))
+            continue_exercises = True
+
         for pno, text in enumerate(pages_text, start=1) if not continue_exercises else []:
             section = extract.section_by_page(sections, pno) if sections else None
-            if kind == "exercise":
-                body = text
-            elif section and extract.EXERCISE_SECTION.search(section):
+            if section and extract.EXERCISE_SECTION.search(section):
                 body = text
             else:
                 body = extract.exercise_slice(text)
             if not body:
                 continue
-            for number, statement in extract.split_numbered(body):
+            for number, statement in (extract.split_exercises(body) if kind == "exercise" else extract.split_numbered(body)):
                 if kind == "exercise" and cls.sheet is not None:
                     eid = f"{course_code or source_id}-w{cls.sheet:02d}-e{number}"
                 else:

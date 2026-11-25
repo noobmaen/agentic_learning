@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  // learn MCP server: grounded corpus tools
   "mcp": {
     "servers": {
       "learn": {

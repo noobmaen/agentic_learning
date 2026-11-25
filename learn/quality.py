@@ -66,7 +66,10 @@ def assess(pdf_path: str, text: str, pages: int | None = None) -> Quality:
         pages = text.count("\f") + 1
     pages = max(1, pages)
     nk = max(1.0, len(text) / 1000.0)
-    thin = sum(1 for p in text.split("\f") if len(p.strip()) < 40)
+    chunks = text.split("\f")
+    if chunks and not chunks[-1].strip():
+        chunks.pop()          # pdftotext ends with a form feed: not an empty page
+    thin = sum(1 for p in chunks if len(p.strip()) < 40)
     strong = sum(text.count(t) for t in STRONG_TOKENS) / nk
     weak = sum(text.count(t) for t in WEAK_TOKENS) / nk
     unic = sum(text.count(c) for c in MATH_CHARS) / nk

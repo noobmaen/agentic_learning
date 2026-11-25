@@ -20,7 +20,8 @@ STANDALONE_EXERCISE = re.compile(
     r"^\s*(?:\d+(?:\.\d+)*\.?\s*)?(exercises?|problems?|aufgaben|übungen|uebungen)\s*[:.]?\s*$", re.I
 )
 NUMBERED = re.compile(
-    r"(?m)^\s*(?:(\d{1,2}(?:\.\d{1,2})?)\s*[.)]|(?:exercise|problem|aufgabe|exercise\s+sheet\s+\d+)\s*(\d{1,2}(?:\.\d{1,2})?))\s+"
+    r"(?m)^\s*(?:(\d{1,2}(?:\.\d{1,2})?)\s*[.)]|(?:exercise|problem|aufgabe|task)\s*(\d{1,2}(?:\.\d{1,2})?)\b)",
+    re.I,
 )
 MAX_PARA = 1400
 
@@ -294,6 +295,26 @@ def split_numbered(text: str) -> list[tuple[str, str]]:
         if len(body) > 20:
             out.append((number, body))
     return out
+
+
+EXERCISE_HEAD = re.compile(
+    r"\b(?:exercise|problem|aufgabe|task)\s+(\d{1,2}(?:\.\d{1,2})?)\s*[:.)]", re.I
+)
+
+
+def split_exercises(text: str) -> list[tuple[str, str]]:
+    """Top-level exercises on a sheet ('Exercise 3.1: …'), ignoring sub-tasks."""
+    marks = list(EXERCISE_HEAD.finditer(text))
+    if marks:
+        out: list[tuple[str, str]] = []
+        for i, m in enumerate(marks):
+            start = m.end()
+            end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+            body = re.sub(r"\s+", " ", text[start:end]).strip().lstrip(":.-")
+            if len(body) > 20:
+                out.append((m.group(1), body))
+        return out
+    return split_numbered(text)
 
 
 def exercise_slice(text: str) -> str | None:
