@@ -14,3 +14,7 @@ index/
 
 # stray render output
 -*.png
+
+# secrets
+.env
+.env.*
