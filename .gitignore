@@ -11,3 +11,6 @@ index/
 
 # Editor / OS
 .DS_Store
+
+# stray render output
+-*.png

@@ -36,3 +36,20 @@ ocr = "always"
 # [courses."some-odd-seminar"]
 # topic = "signal-processing"
 # code = "sos"
+
+# --- actual courses ---------------------------------------------------------
+
+[courses."ma-inf-3310-introduction-to-sensor-data-fusion"]
+code = "sdf"
+
+[courses."ma-inf-3109-quantum-algorithms"]
+code = "qa"
+topics = ["sensor data fusion"]   # same department, fusion examples
+
+# The Springer book sits among the lecture slides but is a reference text.
+[sources."Tracking and Sensor Data Fusion"]
+alias = "koch"
+kind = "reference"
+
+[sources."quantum-computation-and-quantum-information"]
+alias = "nc"

@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.error
@@ -101,11 +102,19 @@ def cached_pages(key: str) -> dict[int, str]:
 
 
 def ensure(key: str, pdf: str | Path, pages: int, workers: int = 4,
-           limit: int | None = None, progress=None) -> dict[int, str]:
-    """OCR every page of ``pdf`` not already cached. Returns {page: markdown}."""
+           limit: int | None = None, progress=None, only: list[int] | None = None) -> dict[int, str]:
+    """OCR pages of ``pdf`` not already cached. Returns {page: markdown}.
+
+    ``only`` restricts work to a page subset (documents that are partly scans),
+    which keeps cost proportional to the pages that actually need OCR.
+    """
+    if not re.fullmatch(r"[0-9a-f]{16}", key):
+        raise RuntimeError(f"OCR cache key must be a sha256 prefix, got {key!r}")
     config.OCR_DIR.mkdir(parents=True, exist_ok=True)
     done = cached_pages(key)
-    todo = [p for p in range(1, pages + 1) if p not in done]
+    wanted = set(only) if only else None
+    todo = [p for p in range(1, pages + 1)
+            if p not in done and (wanted is None or p in wanted)]
     if limit is not None:
         todo = todo[:limit]
     if not todo:

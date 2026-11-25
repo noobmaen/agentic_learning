@@ -51,9 +51,10 @@ class Config:
             return None
         for key, value in self.courses.items():
             keys = {k.lower() for k in (dirname, slug) if k}
-            if key.lower() in keys:
+            k = key.lower()
+            if k in keys:
                 return value
-            if dirname and key.lower() in dirname.lower():
+            if (dirname and k in dirname.lower()) or (slug and k in slug.lower()):
                 return value
         return None
 
@@ -63,6 +64,10 @@ class Config:
         stem = Path(rel_posix).stem
         for key, value in self.overrides.items():
             if Path(key).stem == stem:
+                return value
+        low = rel_posix.lower()
+        for key, value in self.overrides.items():
+            if key.lower() in low:
                 return value
         return SourceOverride()
 

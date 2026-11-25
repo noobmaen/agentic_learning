@@ -192,20 +192,31 @@ def build(force_ocr: bool = False, ocr_limit: int | None = None, only: str | Non
         elif is_pdf and kind != "solution" and policy == "auto" and qual.verdict == "ocr":
             extraction = "ocr"
 
+        # Partly scanned decks: OCR only the pages that have no text layer.
+        only_pages = None
+        if extraction == "ocr":
+            thin = [i for i, p in enumerate(raw_pages, start=1) if len(p.strip()) < 40]
+            mangled = qual.strong_per_1k > 0.8 or qual.weak_per_1k > 4.0
+            if not mangled and 0 < len(thin) < 0.6 * n_pages:
+                only_pages = thin
+
         pages_text = raw_pages
         if extraction == "ocr":
             try:
                 cached = ocr.ensure(
-                    sha[:16], path, n_pages, workers=workers, limit=ocr_limit,
+                    sha[:16], path, n_pages, workers=workers, limit=ocr_limit, only=only_pages,
                     progress=(lambda done, total: print(f"    ocr {source_id}: {done}/{total}", flush=True))
                     if verbose else None,
                 )
-                if len(cached) >= n_pages:
-                    pages_text = [cached.get(i, raw_pages[i - 1] if i - 1 < len(raw_pages) else "")
-                                  for i in range(1, n_pages + 1)]
+                pages_text = [
+                    cached.get(i, raw_pages[i - 1] if i - 1 < len(raw_pages) else "")
+                    for i in range(1, n_pages + 1)
+                ]
+                if len(cached) >= n_pages or (only_pages and set(only_pages) <= set(cached)):
+                    extraction = "ocr"
                     report.ocr.append(rel_posix)
                 else:
-                    extraction = "text-partial"
+                    extraction = "ocr-partial"
             except Exception as exc:
                 print(f"    OCR failed for {rel_posix}: {exc}; using text layer", flush=True)
                 extraction = "text"
