@@ -54,6 +54,21 @@ def course_code(dirname: str) -> str:
     return initials[:4]
 
 
+LECTURE_NUM = re.compile(r"^(?:lecture|lect|vorlesung|vorl)[\s_-]*0*(\d{1,2}[a-z]?)", re.I)
+LEADING_NUM = re.compile(r"^0*(\d{1,2}[a-z]?)\b")
+EXERCISE_NUM = re.compile(r"(?:exercise|sheet|blatt|uebung|pset)[\s_-]*0*(\d{1,2})(?![0-9])", re.I)
+
+
+def _lecture_token(text: str) -> str | None:
+    m = LECTURE_NUM.match(text) or LEADING_NUM.match(text)
+    if not m:
+        return None
+    token = m.group(1)
+    digits = re.match(r"0*(\d+)", token)
+    suffix = token[len(digits.group(0)):]
+    return f"{int(digits.group(1)):02d}{suffix}" if digits else None
+
+
 def sheet_number(filename: str) -> int | None:
     m = SHEET_PAT.search(filename)
     if m:
@@ -87,10 +102,18 @@ class Classification:
     canonical: str          # canonical relative path
 
     def source_id(self, filename: str) -> str:
-        stem = slugify(Path(filename).stem, 48)
-        if self.course_code and self.course and not stem.startswith(f"{self.course_code}-"):
-            return f"{self.course_code}-{stem}"
-        return stem
+        stem = Path(filename).stem
+        code = self.course_code
+        if code and self.course:
+            token = _lecture_token(stem)
+            if token and self.kind in ("lecture", "book", "reference"):
+                return f"{code}-lect{token}"
+            m = EXERCISE_NUM.search(stem)
+            if m and self.kind in ("exercise", "solution"):
+                return f"{code}-ex{int(m.group(1)):02d}"
+            slug = slugify(stem, 40)
+            return slug if slug.startswith(f"{code}-") else f"{code}-{slug}"
+        return slugify(stem, 48)
 
 
 def classify(rel_path: Path) -> Classification:

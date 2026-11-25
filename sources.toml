@@ -53,3 +53,13 @@ kind = "reference"
 
 [sources."quantum-computation-and-quantum-information"]
 alias = "nc"
+
+# Awkward lecture filenames: give them readable citation ids
+[sources."MHT - IMM"]
+alias = "sdf-mht-imm"
+
+[sources."Fusion, IMM"]
+alias = "sdf-imm"
+
+[sources."Fusion 1,"]
+alias = "sdf-lect01"
