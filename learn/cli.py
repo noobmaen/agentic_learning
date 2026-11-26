@@ -155,6 +155,21 @@ def cmd_exercises(args) -> int:
     return 0
 
 
+def cmd_gaps(args) -> int:
+    if args.add:
+        print(tools.gap_add(args.add, question=args.question or "", source_id=args.source or "",
+                            page=args.page or "", topic=args.topic or "", course=args.course or ""))
+    elif args.resolve:
+        print(tools.gap_resolve(args.resolve, args.text or ""))
+    elif args.review:
+        print(tools.gap_review(args.review, args.grade))
+    elif args.due:
+        print(tools.gaps_due(topic=args.topic))
+    else:
+        print(tools.gaps_open(topic=args.topic))
+    return 0
+
+
 def cmd_cards(args) -> int:
     if args.review:
         print(tools.card_review(args.review, args.grade or 2))
@@ -223,6 +238,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--topic", default=None)
     p.add_argument("--sheet", type=int, default=None)
     p.set_defaults(func=cmd_exercises)
+
+    p = sub.add_parser("gaps", help="open gaps / add / review / resolve")
+    p.add_argument("--add", default=None, help="capture a gap")
+    p.add_argument("--question", default=None, help="the specific thing that is unclear")
+    p.add_argument("--source", default=None)
+    p.add_argument("--page", default=None)
+    p.add_argument("--topic", default=None)
+    p.add_argument("--course", default=None)
+    p.add_argument("--due", action="store_true")
+    p.add_argument("--review", default=None)
+    p.add_argument("--grade", type=int, default=2)
+    p.add_argument("--resolve", default=None)
+    p.add_argument("--text", default=None, help="how it resolved")
+    p.set_defaults(func=cmd_gaps)
 
     p = sub.add_parser("cards", help="due recall cards / review")
     p.add_argument("--review", default=None)

@@ -57,6 +57,25 @@ with 0–3. No new material.
 6. `solved` is the student's decision (`learn_set_exercise_state`). Never mark it
    for them.
 
+## Gaps (confusion register)
+
+A gap is something *not yet understood*, with provenance. It is not a note (that
+records understanding) and not a card (that records a fact you chose to memorise).
+
+Capture: `learn_gap_add(title, question, source_id, page, section, topic, course)`,
+after pinning the location with `learn_find_statement` / `learn_verify_quote`. If the
+confusion is vague, ask one narrowing question and store that as `question`.
+
+Review: `learn_gaps_due` at the start of a session; work the oldest one. Ask the
+student to explain the step in their own words, then `learn_gap_review(id, grade)`
+with 0–3. A re-check never closes a gap.
+
+Close only when they explain it back: `learn_gap_resolve(id, resolution)` with
+their explanation as `resolution`. Then append that explanation to
+`notes/<topic>/<course>/notes.md` with its citation, and offer one recall card.
+Do not close a gap because an explanation was given — only because it was
+reproduced.
+
 ## Notes (only when asked)
 
 `notes/<topic>/<course>/notes.md`. One `##` section per idea:

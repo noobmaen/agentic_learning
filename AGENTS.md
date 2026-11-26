@@ -102,4 +102,7 @@ indexed; `learn_search` cannot reach them.
 - Concepts that span sources go in `notes/concepts/<concept>.md`.
 - Recall cards go through `learn_card_add` / `learn_cards_due` / `learn_card_review`
   (stored in `notes/cards.json`); never edit that file by hand.
+- Confusion goes in the gap register: `learn_gap_add` when something is not
+  understood, `learn_gaps_due` to review, `learn_gap_resolve` only after the student
+  has explained it back. Stored in `notes/gaps.json`; never hand-edit it.
 - Never modify `sources/` and never hand-edit `index/`.

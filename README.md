@@ -10,7 +10,7 @@ never spoil the solution.
 - **`sources/`** — the corpus (gitignored). Layout is a hint, not a requirement.
 - **`index/learn.db`** — SQLite FTS5 index built by `learn ingest`. Disposable:
   delete it and rebuild. Contains no solutions.
-- **`notes/`** — durable knowledge: notes, recall cards, exercise history.
+- **`notes/`** — durable knowledge: notes, recall cards, gaps, exercise history.
 - **`learn/`** — Python package: extraction, quality routing, OCR, index, MCP server.
 - **`.opencode/skills/study/SKILL.md`** — the tutoring protocol.
 - **`AGENTS.md`** — rules every agent in this repo follows.
@@ -79,7 +79,9 @@ moves and renames.
 | `/ingest` | index new/changed PDFs |
 | `/ask …` | grounded answer with citations |
 | `/quiz …` | Socratic quiz, one question at a time |
-| `/recap` | cards due, open exercises, shaky claims |
+| `/recap` | cards due, gaps due, open exercises, shaky claims |
+| `/gap …` | record a confusing theorem/section for later review |
+| `/gaps` | open gaps with citations, oldest first |
 | `/page <source> <page>` | show and explain a page |
 | `/exercise …` | work a problem without spoilers (sheets and book problems) |
 | `/note …` | append a note entry and/or a recall card |

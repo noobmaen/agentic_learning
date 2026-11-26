@@ -115,6 +115,33 @@ def card_review(card_id: str, grade: int) -> str:
     return tools.card_review(card_id, grade)
 
 
+@server.tool(description="Record something not yet understood: a confusing theorem, section or step.")
+def gap_add(title: str, question: str = "", source_id: str = "", page: str = "",
+            section: str = "", quote: str = "", topic: str = "", course: str = "") -> str:
+    return tools.gap_add(title, question=question, source_id=source_id, page=page,
+                         section=section, quote=quote, topic=topic, course=course)
+
+
+@server.tool(description="Open gaps (things not yet understood), oldest first.")
+def gaps_open(topic: str | None = None, course: str | None = None) -> str:
+    return tools.gaps_open(topic=topic, course=course)
+
+
+@server.tool(description="Gaps due for re-check today.")
+def gaps_due(limit: int = 10, topic: str | None = None) -> str:
+    return tools.gaps_due(limit=limit, topic=topic)
+
+
+@server.tool(description="Grade a gap re-check: 0 again, 1 hard, 2 good, 3 easy. Stays open until explained.")
+def gap_review(gap_id: str, grade: int, note: str = "") -> str:
+    return tools.gap_review(gap_id, grade, note)
+
+
+@server.tool(description="Close a gap once the student has explained it back; the text becomes the note.")
+def gap_resolve(gap_id: str, resolution: str) -> str:
+    return tools.gap_resolve(gap_id, resolution)
+
+
 def main() -> None:
     config.ensure_dirs()
     server.run("stdio")

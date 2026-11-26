@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import cards, config, db, normalize, progress
+from . import cards, config, db, gaps, normalize, progress
 
 MAX_TEXT = 1800
 
@@ -334,3 +334,70 @@ def card_review(card_id: str, grade: int) -> str:
     if not c:
         return f"Unknown card `{card_id}`."
     return f"`{c['id']}` → interval {c['interval']}d, ease {c['ease']}, due {c['due']}."
+
+
+# -------------------------------------------------------------------- gaps
+
+
+def gap_add(title: str, question: str = "", source_id: str = "", page: str = "",
+            section: str = "", quote: str = "", topic: str = "", course: str = "") -> str:
+    """Record something not yet understood, pinned to its source location."""
+    if not title.strip():
+        return "A gap needs at least a title."
+    if source_id and not db.source(source_id) and config.DB_PATH.exists():
+        return f"Unknown source `{source_id}`. Omit it or use list_sources."
+    gap = gaps.add(title, question=question, source_id=source_id, page=page,
+                   section=section, quote=quote, topic=topic, course=course)
+    ref = cite(source_id, page, section) if source_id else "no citation"
+    return (
+        f"Gap `{gap['id']}` recorded — {ref}, review on {gap['due']}.\n{title.strip()}"
+        + (f"\nNarrowing question: {question.strip()}" if question.strip() else "")
+    )
+
+
+def gaps_open(topic: str | None = None, course: str | None = None) -> str:
+    items = gaps.open_gaps(topic=topic, course=course)
+    if not items:
+        s = gaps.summary()
+        return f"No open gaps. {s['resolved']} resolved so far."
+    out = []
+    for g in items:
+        ref = cite(g["source_id"], g["page"], g.get("section")) if g.get("source_id") else ""
+        q = f" — {g['question']}" if g.get("question") else ""
+        out.append(f"- `{g['id']}` {g['title']}{q} {ref}".rstrip())
+    s = gaps.summary()
+    return "\n".join(out) + f"\n\n{s['open']} open, {s['due']} due today."
+
+
+def gaps_due(limit: int = 10, topic: str | None = None) -> str:
+    items = gaps.due(limit=limit, topic=topic)
+    if not items:
+        s = gaps.summary()
+        return f"No gaps due. {s['open']} open, {s['resolved']} resolved."
+    out = []
+    for g in items:
+        ref = cite(g["source_id"], g["page"], g.get("section")) if g.get("source_id") else ""
+        out.append(f"- `{g['id']}` {g['title']} {ref}".rstrip())
+    return "\n".join(out)
+
+
+def gap_review(gap_id: str, grade: int, note: str = "") -> str:
+    gap = gaps.review(gap_id, int(grade), note)
+    if not gap:
+        return f"Unknown gap `{gap_id}`."
+    return (
+        f"`{gap_id}` reviewed (grade {grade}) → interval {gap['interval']}d, "
+        f"ease {gap['ease']}, due {gap['due']}. Still open until you explain it back."
+    )
+
+
+def gap_resolve(gap_id: str, resolution: str) -> str:
+    if not resolution.strip():
+        return "Record how it resolved — that text becomes the note."
+    gap = gaps.resolve(gap_id, resolution)
+    if not gap:
+        return f"Unknown gap `{gap_id}`."
+    return (
+        f"Gap `{gap_id}` resolved.\n{resolution.strip()}\n\n"
+        "Append this to the course notes and offer one recall card."
+    )

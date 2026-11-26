@@ -8,6 +8,7 @@ notes/
   <topic>/<course>/exercises.json  practice state (managed by the learn tools)
   concepts/<concept>.md            cross-source ideas, with a Sources line
   cards.json                       recall cards + spaced-repetition schedule
+  gaps.json                        confusion register (open → explained back → resolved)
 ```
 
 Format for entries:
@@ -21,4 +22,4 @@ $$ ... $$
 ```
 
 Written by the study skill; safe to edit by hand, but do not hand-edit
-`exercises.json` or `cards.json` (the MCP tools own their format).
+`exercises.json`, `cards.json` or `gaps.json` (the MCP tools own their format).
