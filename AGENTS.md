@@ -109,4 +109,6 @@ indexed; `learn_search` cannot reach them.
 - Confusion goes in the gap register: `learn_gap_add` when something is not
   understood, `learn_gaps_due` to review, `learn_gap_resolve` only after the student
   has explained it back. Stored in `notes/gaps.json`; never hand-edit it.
-- Never modify `sources/` and never hand-edit `index/`.
+- Never modify or delete anything in `sources/` by hand. `uv run learn pull`
+  is the sanctioned importer (it copies from the Syncthing study tree);
+  never hand-edit `index/`.

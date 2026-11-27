@@ -34,6 +34,7 @@ class SourceOverride:
 @dataclass
 class CourseOverride:
     topic: str | None = None
+    sync_dir: str | None = None
     code: str | None = None
     name: str | None = None
     topics: list[str] = field(default_factory=list)
@@ -44,6 +45,7 @@ class Config:
     defaults: dict = field(default_factory=dict)
     overrides: dict[str, SourceOverride] = field(default_factory=dict)
     courses: dict[str, CourseOverride] = field(default_factory=dict)
+    sync: dict = field(default_factory=dict)
 
     def course(self, dirname: str | None, slug: str | None = None) -> CourseOverride | None:
         """Match a course override by folder name, slug, or substring."""
@@ -94,13 +96,15 @@ def load_config(path: Path | None = None) -> Config:
     for match, values in (raw.get("courses") or {}).items():
         courses[match] = CourseOverride(
             topic=values.get("topic"),
+            sync_dir=values.get("sync_dir"),
             code=values.get("code"),
             name=values.get("name"),
             topics=list(values.get("topics") or []),
         )
     defaults = raw.get("defaults") or {}
     defaults.setdefault("ocr", "auto")
-    return Config(defaults=defaults, overrides=overrides, courses=courses)
+    return Config(defaults=defaults, overrides=overrides, courses=courses,
+                  sync=raw.get("sync") or {})
 
 
 def ensure_dirs() -> None:

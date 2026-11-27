@@ -8,7 +8,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import cards, classify, config, db, extract, ingest, ocr, quality, tools
+from . import cards, classify, config, db, extract, ingest, ocr, quality, sync, tools
 
 
 def cmd_ingest(args) -> int:
@@ -155,6 +155,103 @@ def cmd_exercises(args) -> int:
     return 0
 
 
+def _pull_courses():
+    con = db.connect()
+    rows = con.execute(
+        "SELECT DISTINCT topic, course FROM sources WHERE course IS NOT NULL AND course != '' ORDER BY topic, course"
+    ).fetchall()
+    con.close()
+    return sync.courses_from_rows(rows)
+
+
+def _print_plan(plan, semester: str, root, show_imported: bool = False) -> None:
+    print(f"semester: {semester}   root: {root}")
+    new = plan.by_action("new")
+    revised = plan.by_action("revised")
+    if new:
+        print(f"\n== new ({len(new)})")
+        for i in new:
+            print(f"  + {i.dest.relative_to(config.SOURCES).as_posix()}")
+            print(f"      <- {i.rel}")
+    if revised:
+        print(f"\n== revised ({len(revised)})")
+        for i in revised:
+            print(f"  ~ {i.rel}  (content differs from {i.dest.name})")
+    for action, label in (("ambiguous", "ambiguous course"), ("no_course", "no such course in repo"),
+                          ("unscoped", "unscoped (not in a course folder)"), ("no_kind", "no lecture/exercise folder")):
+        items = plan.by_action(action)
+        if items:
+            print(f"\n== {label} ({len(items)})")
+            for i in items[:12]:
+                extra = ""
+                if i.options:
+                    extra = "  options: " + ", ".join(o.slug for o in i.options)
+                print(f"  - {i.rel}{extra}")
+            if len(items) > 12:
+                print(f"  … {len(items) - 12} more")
+    skipped = plan.by_action("skipped_dir") + plan.by_action("skipped_type")
+    if skipped:
+        counts: dict[str, int] = {}
+        for i in skipped:
+            counts[i.note] = counts.get(i.note, 0) + 1
+        print("\n== skipped: " + ", ".join(f"{n} ({k})" for k, n in sorted(counts.items())))
+    imported = plan.by_action("imported")
+    if show_imported:
+        print(f"\n== already imported ({len(imported)})")
+    elif imported:
+        print(f"\nalready imported: {len(imported)}")
+
+
+def cmd_pull(args) -> int:
+    cfg = config.load_config()
+    root = Path(args.root or cfg.sync.get("root") or "~/Sync/studium").expanduser()
+    semester = args.semester or cfg.sync.get("semester") or "auto"
+    if semester == "auto":
+        semester = sync.newest_semester(root) or ""
+    if not semester or not (root / semester).exists():
+        print(f"no semester folder found under {root} (pass --semester)", file=sys.stderr)
+        return 1
+
+    courses = _pull_courses()
+    if not courses:
+        print("no ingested courses yet — run `uv run learn ingest` first", file=sys.stderr)
+        return 1
+    remembered = {slug: o.sync_dir for slug, o in cfg.courses.items() if o.sync_dir}
+    plan = sync.build_plan(root, semester, config.SOURCES, courses, remembered,
+                           skip_dirs=cfg.sync.get("skip_dirs") or [])
+
+    if args.interactive:
+        for item in plan.by_action("ambiguous"):
+            folder = item.rel.split("/")[0]
+            print(f"\n{item.rel}\n  course folder: {folder}")
+            for n, c in enumerate(item.options, start=1):
+                print(f"    {n}. {c.topic} / {c.slug}")
+            choice = input("   map to which course? (number, or enter to skip) ").strip()
+            if choice.isdigit() and 1 <= int(choice) <= len(item.options):
+                c = item.options[int(choice) - 1]
+                sync.mirror_to_config(c.slug, folder, config.CONFIG_PATH)
+                remembered[c.slug] = folder
+                print(f"   remembered: {folder} -> {c.slug}")
+        plan = sync.build_plan(root, semester, config.SOURCES, courses, remembered,
+                               skip_dirs=cfg.sync.get("skip_dirs") or [])
+
+    _print_plan(plan, semester, root, show_imported=args.verbose)
+
+    if not args.apply:
+        if plan.by_action("new"):
+            print("\ndry run — re-run with --apply to copy, -i to resolve differences")
+        return 0
+
+    copied, skipped = sync.apply(plan, interactive=args.interactive)
+    print(f"\ncopied {copied} file(s), skipped {skipped}")
+    if copied and args.ingest:
+        report = ingest.build(verbose=True)
+        print(report.summary())
+    elif copied:
+        print("run `uv run learn ingest` to index them")
+    return 0
+
+
 def cmd_gaps(args) -> int:
     if args.add:
         print(tools.gap_add(args.add, question=args.question or "", source_id=args.source or "",
@@ -238,6 +335,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--topic", default=None)
     p.add_argument("--sheet", type=int, default=None)
     p.set_defaults(func=cmd_exercises)
+
+    p = sub.add_parser("pull", help="import new lectures/exercises from the Sync tree")
+    p.add_argument("--root", default=None, help="Sync root (default from sources.toml [sync])")
+    p.add_argument("--semester", default=None, help="e.g. WS2026; default newest")
+    p.add_argument("--apply", action="store_true", help="actually copy (default: dry run)")
+    p.add_argument("-i", "--interactive", action="store_true", help="ask about ambiguous mappings and revisions")
+    p.add_argument("--ingest", action="store_true", help="run ingest after copying")
+    p.add_argument("-v", "--verbose", action="store_true", help="also list already-imported files")
+    p.set_defaults(func=cmd_pull)
 
     p = sub.add_parser("gaps", help="open gaps / add / review / resolve")
     p.add_argument("--add", default=None, help="capture a gap")

@@ -63,3 +63,9 @@ alias = "sdf-imm"
 
 [sources."Fusion 1,"]
 alias = "sdf-lect01"
+
+# --- importing from the Syncthing study tree -------------------------------
+[sync]
+root = "~/Sync/studium"
+semester = "auto"          # newest WS*/SS* folder; pin e.g. "WS2026"
+skip_dirs = ["abgaben", "submissions"]

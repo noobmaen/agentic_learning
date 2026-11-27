@@ -81,6 +81,7 @@ moves and renames.
 | | |
 |---|---|
 | `/ingest` | index new/changed PDFs |
+| `/pull` | import new lectures/exercises from the Syncthing tree |
 | `/ask …` | grounded answer with citations |
 | `/quiz …` | Socratic quiz, one question at a time |
 | `/recap` | cards due, gaps due, open exercises, shaky claims |
@@ -99,6 +100,29 @@ Solutions are never in the search index. Sketch and full solutions require
 call and logs to `notes/<topic>/<course>/exercises.json`. Free hints are derived
 from the statement only. Grading is rubric-based (there are no reference solutions
 in the corpus) and advisory; `solved` is your call.
+
+## Pulling from the Syncthing study tree
+
+Course material lives in `~/Sync/studium/<semester>/<course>/…`; this repo keeps
+copies for the courses it knows about.
+
+```sh
+uv run learn pull                 # dry run: what would be imported
+uv run learn pull --apply         # copy new lectures and exercise sheets
+uv run learn pull -i --apply      # resolve ambiguous courses / revisions
+uv run learn pull --apply --ingest
+```
+
+Matching is tried in order: remembered `sync_dir` in `sources.toml`, module code
+(`MA-INF 1323` ↔ `ma-inf-1323-…`), then title tokens — a course only matches when
+its words are a subset of the repo course's words, so *principles of deep learning*
+does not get filed under *principles of machine learning*. `-i` lets you assign a
+folder once; the choice is remembered.
+
+Never imported: `abgaben/` hand-ins, loose files at the semester root (timetables),
+`.zip`/`.xopp`/`.html`, and any course that has no folder in the repo. Files already
+present by content hash are skipped; a same-slot file with different content is
+reported as *revised* and only replaced when you say so.
 
 ## Extraction quality
 
