@@ -23,3 +23,6 @@ $$ ... $$
 
 Written by the study skill; safe to edit by hand, but do not hand-edit
 `exercises.json`, `cards.json` or `gaps.json` (the MCP tools own their format).
+
+The three JSON state files are gitignored: decision history, schedules and
+confusion notes stay local, while the markdown notes are versioned.

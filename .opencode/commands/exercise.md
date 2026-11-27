@@ -1,5 +1,6 @@
 ---
 description: Work on an exercise without spoilers
+agent: study
 ---
 
 Enter exercise mode for: $ARGUMENTS

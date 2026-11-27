@@ -1,5 +1,6 @@
 ---
 description: Ask a grounded question against the corpus
+agent: study
 ---
 
 Answer this using the study protocol (explain mode), grounded in the sources with

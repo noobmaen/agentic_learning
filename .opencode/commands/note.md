@@ -1,5 +1,6 @@
 ---
 description: Write a note entry (or a recall card) from this session
+agent: study
 ---
 
 Write up what we just covered, following the study skill's notes format:

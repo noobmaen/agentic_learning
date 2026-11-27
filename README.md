@@ -18,6 +18,10 @@ never spoil the solution.
 Retrieval is deterministic code; reasoning, teaching and note-taking are the agent.
 The MCP server is registered in `opencode.jsonc` and starts automatically.
 
+Sessions open in the **Study** agent (`.opencode/agents/study.md`): read-only except
+`notes/`, shell limited to `uv run learn …`, no subagents, only the study skill. Code
+work happens in **Build** — Shift+Tab, or `opencode run --agent build`.
+
 ## Quickstart
 
 ```sh

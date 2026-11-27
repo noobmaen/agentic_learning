@@ -1,5 +1,6 @@
 ---
 description: Quiz me on a topic, course or section
+agent: study
 ---
 
 Run the study skill's quiz mode on: $ARGUMENTS

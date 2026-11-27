@@ -1,5 +1,6 @@
 ---
 description: Show and explain a page from a source
+agent: study
 ---
 
 Show page $2 of source `$1` with `learn_render_page` and `learn_read_page`, then

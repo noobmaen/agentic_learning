@@ -18,3 +18,8 @@ index/
 # secrets
 .env
 .env.*
+
+# personal study state: schedules and confusion notes stay local
+notes/cards.json
+notes/gaps.json
+notes/**/exercises.json

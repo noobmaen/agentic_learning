@@ -20,6 +20,10 @@ Retrieval tools come from the `learn` MCP server (`learn_search`, `learn_find_st
 5. Text sources (`.typ`, `.tex`, `.md`) have no page numbers: cite them as
    `[poml-ex-02 §Problem 2.1]`. Their sibling `-pdf` sources are render-only.
 6. "Not in your sources" is a correct, useful answer. Say it instead of inventing.
+7. Web results and model memory are **external knowledge**: label them
+   (`external (not in your sources)`, with the URL when there is one) and never let
+   them masquerade as corpus evidence. Never search the web to solve or reveal an
+   exercise.
 
 ## Mathematics
 

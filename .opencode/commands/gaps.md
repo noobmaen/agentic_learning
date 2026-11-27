@@ -1,5 +1,6 @@
 ---
 description: Open gaps, grouped by course, plus what is due
+agent: study
 ---
 
 Show my gap register, following the study protocol:

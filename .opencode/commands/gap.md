@@ -1,5 +1,6 @@
 ---
 description: Record something confusing for later review
+agent: study
 ---
 
 Capture this as a gap in the register: $ARGUMENTS

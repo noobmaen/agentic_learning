@@ -1,5 +1,6 @@
 ---
 description: Session recap — cards due, open exercises, shaky claims
+agent: study
 ---
 
 Recap the current state of my studies. Call `learn_cards_due`,
