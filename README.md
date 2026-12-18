@@ -1,6 +1,6 @@
-# ai_learning
+# Agentic Learning
 
-A personal tutor over my own PDFs. Drop books, lecture notes and exercise sheets in
+A local study tutor over my own PDFs. Drop books, lecture notes and exercise sheets in
 `sources/`, index them once, then talk to OpenCode: grounded answers with page
 citations, LaTeX for all mathematics, Socratic quizzing, and exercise hints that
 never spoil the solution.
@@ -158,3 +158,7 @@ ocr = "always"
   other; display text stays verbatim for quoting.
 - Duplicate files (same hash) are indexed once.
 - `index/` is rebuilt atomically, so you can ingest while a session is open.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
